@@ -30,6 +30,33 @@ def local_backend(cfg: LlmConfig | None = None, name: str = "local-qwen") -> Bac
     return Backend(name, lambda msgs: default_llm(msgs, c))
 
 
+def claude_cli_backend(model: str = "opus", name: str = "opus", timeout: int = 240) -> Backend:
+    """A STRONG reasoning model: Claude Opus via the SUBSCRIPTION (Claude Code OAuth, the
+    `claude` CLI in print mode). NO API key — uses the Max subscription, the original
+    intent of the headless-Claude path. Output may carry log noise; extract_json finds the memo."""
+    import subprocess
+
+    def call(messages):
+        prompt = "\n\n".join(m["content"] for m in messages)
+        r = subprocess.run(["claude", "-p", "--model", model, prompt],
+                           capture_output=True, text=True, timeout=timeout)
+        return r.stdout or r.stderr
+    return Backend(name, call)
+
+
+def codex_backend(model: str = "gpt-5.5", name: str = "gpt-5.5", timeout: int = 240) -> Backend:
+    """A STRONG reasoning model: GPT-5.5 via the codex CLI (OAuth; never an API key).
+    Output is noisy (agent logs) but extract_json finds the memo in it."""
+    import subprocess
+
+    def call(messages):
+        prompt = "\n\n".join(m["content"] for m in messages)
+        r = subprocess.run(["codex", "exec", "--skip-git-repo-check", "--model", model, prompt],
+                           capture_output=True, text=True, timeout=timeout)
+        return r.stdout or r.stderr
+    return Backend(name, call)
+
+
 def cdp_backend(service: str, token: str, endpoint: str = "http://localhost:8099/query",
                 thinking: bool = True, timeout: int = 240) -> Backend:
     """A strong web model via the CDP proxy (chatgpt / gemini / grok / perplexity)."""
